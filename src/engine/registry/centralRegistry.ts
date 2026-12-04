@@ -407,10 +407,15 @@ function recordAccountSummary(
 export function addToMapArray(map: Map<number, number[]>, key: number, value: number): void {
   let arr = map.get(key);
   if (!arr) {
-    arr = [];
-    map.set(key, arr);
+    map.set(key, [value]);
+    return;
   }
-  if (!arr.includes(value)) arr.push(value);
+  if (!arr.includes(value)) {
+    arr.push(value);
+    if (arr.length > 1 && arr[arr.length - 2] > value) {
+      arr.sort((a, b) => a - b);
+    }
+  }
 }
 
 export function removeFromMapArray(map: Map<number, number[]>, key: number, value: number): void {
