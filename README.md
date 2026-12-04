@@ -24,4 +24,7 @@ npm run build    # Type-check and build production bundle to dist/
 
 ## GitHub Pages Deployment
 
-The repository includes `.github/workflows/deploy.yml` and `vite.config.ts` (`base: './'`) with hash-based routing (`#/home`, `#/people`, etc.). Pushing to `main` builds, tests, and deploys `dist/` to GitHub Pages automatically once Pages is set to **GitHub Actions** in repository settings.
+The app uses `base: './'` in `vite.config.ts` and hash routing (`#/home`, `#/people`, etc.) so it works cleanly on GitHub Pages without server-side rewrites.
+
+- **Option A (`gh-pages` branch — ready immediately):** In repository **Settings → Pages**, set **Source** to **Deploy from a branch**, select **`gh-pages` / `(root)`**, and save.
+- **Option B (GitHub Actions):** Create `.github/workflows/deploy.yml` in the GitHub web editor to run `npm ci && npm test && npm run build` and deploy `./dist` with `actions/deploy-pages@v4`.
