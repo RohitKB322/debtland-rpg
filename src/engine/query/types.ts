@@ -33,6 +33,7 @@ export interface OrgSummaryBadge {
   id: number;
   name: string;
   kind: OrgKind;
+  sector: Sector;
   colorHue: number;
 }
 
@@ -81,6 +82,8 @@ export interface DashboardSummary {
   topExposures: {
     personId: number;
     name: string;
+    sex: 'M' | 'F';
+    age: number;
     grade: CreditGradeLetter;
     face: Money;
     est: Money;
@@ -99,6 +102,7 @@ export interface DashboardSummary {
 export interface PersonRow {
   id: number;
   name: string;
+  sex: 'M' | 'F';
   age: number;
   alive: boolean;
   isMinor: boolean;
@@ -111,6 +115,8 @@ export interface PersonRow {
   status: ClaimStatus | 'DEBT_FREE';
   weeklyWage: Money;
   stress: number;
+  skill: number;
+  efficiency: number;
 }
 
 export interface PersonDetail {
@@ -212,6 +218,7 @@ export interface PersonDetail {
 export interface FamilyNode {
   id: number;
   name: string;
+  sex: 'M' | 'F';
   age: number;
   alive: boolean;
   totalDebt: Money;
@@ -378,6 +385,16 @@ export interface OrgDetail {
     unitsPerWorkerPerWeek: number;
     inputs: Partial<Record<GoodId, number>>;
   };
+  productionIntensityBp: number;
+  priceMarkupBp: number;
+  corporateDebts: {
+    claimId: number;
+    creditor: OrgSummaryBadge;
+    balance: Money;
+    rateBp: number;
+    scheduledWeekly: Money;
+    status: ClaimStatus;
+  }[];
   inventory: { good: GoodId; name: string; qty: number }[];
   policy: CreditorPolicy;
   shareRegister?: {

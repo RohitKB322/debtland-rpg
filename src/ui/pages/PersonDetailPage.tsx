@@ -5,6 +5,7 @@ import { formatCR, formatShortCR } from '../../engine/core/money.ts';
 import type { PersonDetail } from '../../engine/query/types.ts';
 import { gameBridge } from '../../worker/gameBridge.ts';
 import { useAppStore } from '../store/useAppStore.ts';
+import { PersonAvatar } from '../components/AvatarsAndLogos.tsx';
 import {
   FamilyTreeDiagram,
   LineChart,
@@ -88,6 +89,16 @@ export function PersonDetailPage({ personId }: { personId: number }) {
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
+          <PersonAvatar
+            personId={person.id}
+            sex={person.sex}
+            age={person.age}
+            alive={person.alive}
+            stress={person.stress}
+            creditorHue={person.controllingCreditor?.colorHue}
+            grade={person.grade}
+            size="lg"
+          />
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-xl font-bold">{person.name}</h1>

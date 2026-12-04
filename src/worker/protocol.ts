@@ -24,6 +24,7 @@ import type {
 } from '../engine/query/types.ts';
 import type { CommandResult, WeekTurnResult } from '../engine/simEngine.ts';
 import type { Money } from '../engine/core/money.ts';
+import type { GoodId } from '../engine/domain/enums.ts';
 import type { WorldEvent } from '../engine/domain/types.ts';
 
 export interface EngineRpcMethods {
@@ -48,6 +49,7 @@ export interface EngineRpcMethods {
   getAuctionDetail(listingId: number): Promise<AuctionDetail | null>;
   getOrgsPage(req: PageRequest): Promise<PageResult<OrgRow>>;
   getOrgDetail(orgId: number): Promise<OrgDetail | null>;
+  getAvailableWorkers(search?: string): Promise<PersonRow[]>;
   previewPolicyImpact(
     orgId: number,
     allocationBp: number,
@@ -106,6 +108,37 @@ export interface EngineRpcMethods {
   toggleFollowOrg(orgId: number): Promise<{ result: CommandResult; summary: DashboardSummary }>;
   switchPlayerOrg(orgId: number): Promise<{ result: CommandResult; summary: DashboardSummary }>;
   markAllEventsRead(): Promise<{ result: CommandResult; summary: DashboardSummary }>;
+  setProductionPlan(
+    orgId: number,
+    outputGood: GoodId,
+    intensityBp: number,
+    priceMarkupBp: number
+  ): Promise<{ result: CommandResult; summary: DashboardSummary }>;
+  hireWorker(
+    personId: number,
+    orgId: number,
+    departmentId: number
+  ): Promise<{ result: CommandResult; summary: DashboardSummary }>;
+  moveWorkerDepartment(
+    personId: number,
+    orgId: number,
+    departmentId: number
+  ): Promise<{ result: CommandResult; summary: DashboardSummary }>;
+  releaseWorker(personId: number): Promise<{ result: CommandResult; summary: DashboardSummary }>;
+  expandDepartment(
+    orgId: number,
+    departmentId: number,
+    addSlots?: number
+  ): Promise<{ result: CommandResult; summary: DashboardSummary }>;
+  setDepartmentWage(
+    orgId: number,
+    departmentId: number,
+    newWageCr: number
+  ): Promise<{ result: CommandResult; summary: DashboardSummary }>;
+  payDownCorporateDebt(
+    claimId: number,
+    amountCr: number
+  ): Promise<{ result: CommandResult; summary: DashboardSummary }>;
 
   // Persistence
   listSaves(): Promise<SaveMeta[]>;

@@ -10,6 +10,7 @@ import type {
 } from '../../engine/query/types.ts';
 import { gameBridge } from '../../worker/gameBridge.ts';
 import { useAppStore } from '../store/useAppStore.ts';
+import { OrgLogo } from '../components/AvatarsAndLogos.tsx';
 import { LineChart } from '../components/Charts.tsx';
 import {
   BottomSheet,
@@ -52,9 +53,18 @@ export function CommunitiesPage() {
               className="rounded-2xl bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] p-4 space-y-3 cursor-pointer"
             >
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="font-semibold text-sm">{c.name}</div>
-                  <div className="text-xs text-[var(--text-muted)]">{c.districtName}</div>
+                <div className="flex items-center gap-2.5">
+                  <OrgLogo
+                    orgId={c.orgId}
+                    name={c.name}
+                    kind="community"
+                    hue={145}
+                    size="sm"
+                  />
+                  <div>
+                    <div className="font-semibold text-sm">{c.name}</div>
+                    <div className="text-xs text-[var(--text-muted)]">{c.districtName}</div>
+                  </div>
                 </div>
                 <StatusBadge status={c.status} />
               </div>
@@ -138,6 +148,13 @@ export function CommunityDetailPage({ orgId }: { orgId: number }) {
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
+          <OrgLogo
+            orgId={comm.orgId}
+            name={comm.name}
+            kind="community"
+            hue={145}
+            size="lg"
+          />
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-xl font-bold">{comm.name}</h1>
@@ -314,6 +331,14 @@ export function SharesMarketPage() {
             <div key={c.orgId} className="p-3.5 flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0 space-y-0.5">
                 <div className="flex items-center gap-2">
+                  <OrgLogo
+                    orgId={c.orgId}
+                    name={c.name}
+                    kind="business"
+                    sector={c.sector}
+                    hue={c.colorHue}
+                    size="sm"
+                  />
                   <EntityChip label={c.name} route={`/org/${c.orgId}`} hue={c.colorHue} />
                   {c.isPlayerCompany && (
                     <span className="text-[10px] font-semibold text-[var(--accent)]">YOUR CO.</span>

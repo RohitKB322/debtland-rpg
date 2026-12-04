@@ -3,6 +3,7 @@ import { ArrowRight, AlertTriangle, Clock, Sparkles } from 'lucide-react';
 import { formatWeekShort } from '../../engine/core/calendar.ts';
 import { formatCR, formatShortCR } from '../../engine/core/money.ts';
 import { useAppStore } from '../store/useAppStore.ts';
+import { OrgLogo, PersonAvatar } from '../components/AvatarsAndLogos.tsx';
 import { DonutChart, LineChart, Sparkline } from '../components/Charts.tsx';
 import {
   DeltaChip,
@@ -325,7 +326,14 @@ export function HomePage() {
                 onClick={() => navigate(`/person/${ex.personId}`)}
                 className="w-full flex items-center justify-between text-xs py-1 hover:text-[var(--accent)] cursor-pointer"
               >
-                <span className="flex items-center gap-1.5 truncate">
+                <span className="flex items-center gap-2 truncate">
+                  <PersonAvatar
+                    personId={ex.personId}
+                    sex={ex.sex}
+                    age={ex.age}
+                    grade={ex.grade}
+                    size="xs"
+                  />
                   <GradeBadge grade={ex.grade} />
                   <span className="truncate">{ex.name}</span>
                 </span>
@@ -359,9 +367,19 @@ export function HomePage() {
                 onClick={() => navigate(`/my-business/${org.id}`)}
                 className="rounded-xl bg-[var(--surface-2)] border border-[var(--border)] hover:border-[var(--accent)] p-3.5 text-left space-y-1.5 cursor-pointer"
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold truncate">{org.name}</span>
-                  <ArrowRight className="w-4 h-4 text-[var(--text-muted)]" />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <OrgLogo
+                      orgId={org.id}
+                      name={org.name}
+                      kind="business"
+                      sector="food_processing"
+                      hue={172}
+                      size="sm"
+                    />
+                    <span className="text-sm font-semibold truncate">{org.name}</span>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                 </div>
                 <div className="flex justify-between text-xs text-[var(--text-muted)] tabular-nums">
                   <span>Equity: {fmt(org.equity)}</span>

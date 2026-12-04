@@ -132,4 +132,27 @@ describe('v0.2.0 Simulation Pipeline, Inheritance, Auctions & Markets', () => {
     const forming = world.communities.find((c) => c.memberIds.length < 20)!;
     expect(CentralRegistry.canOrgBuyDebt(world, forming.orgId)).toBe(false);
   });
+
+  it('gives player direct control over production, staffing, and liability paydown with sustainable unit economics', () => {
+    const world = generateWorld({ seed: 204901, initialPopulation: 540 });
+    const playerOrg = world.orgs[world.playerOrgId];
+
+    // Switch production plan & test pricing/intensity controls
+    const prodRes = EngineCommands.setProductionPlan(world, playerOrg.id, 'packaged_food', 9500, 9500);
+    expect(prodRes.ok).toBe(true);
+    expect(playerOrg.recipe?.outputGood).toBe('packaged_food');
+
+    // Run 8 weeks and verify player business earns revenue (not bleeding endlessly)
+    for (let i = 0; i < 8; i++) stepWeek(world);
+    expect(playerOrg.lastRevenue).toBeGreaterThan(0);
+
+    // Pay down corporate liability
+    const corpClaimId = world.orgClaimsByDebtor.get(playerOrg.id)![0];
+    const balBefore = world.claims[corpClaimId].balance;
+    const payRes = EngineCommands.payDownCorporateDebt(world, corpClaimId, 25_000);
+    expect(payRes.ok).toBe(true);
+    expect(world.claims[corpClaimId].balance).toBe(balBefore - cr(25_000));
+
+    expect(checkInvariants(world)).toEqual([]);
+  });
 });

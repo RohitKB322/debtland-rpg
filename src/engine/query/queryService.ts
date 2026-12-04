@@ -32,8 +32,8 @@ import type {
 function orgBadge(world: WorldState, orgId: number): OrgSummaryBadge {
   const o = world.orgs[orgId];
   return o
-    ? { id: o.id, name: o.name, kind: o.kind, colorHue: o.colorHue }
-    : { id: orgId, name: `Org #${orgId}`, kind: 'business', colorHue: 200 };
+    ? { id: o.id, name: o.name, kind: o.kind, sector: o.sector, colorHue: o.colorHue }
+    : { id: orgId, name: `Org #${orgId}`, kind: 'business', sector: 'civic', colorHue: 200 };
 }
 
 function paginate<T>(items: T[], req: PageRequest, weekStamp: number): PageResult<T> {
@@ -100,6 +100,8 @@ export const QueryService = {
         exposures.push({
           personId: cl.debtorId,
           name: world.peopleCold[cl.debtorId]?.displayName ?? `Person #${cl.debtorId}`,
+          sex: world.peopleCold[cl.debtorId]?.nameParts.sex ?? 'M',
+          age: ageYears(world.peopleHot.birthWeek[cl.debtorId], world.week),
           grade: g,
           face: cl.balance,
           est: val,
@@ -304,6 +306,7 @@ export const QueryService = {
       rows.push({
         id: pid,
         name,
+        sex: world.peopleCold[pid]?.nameParts.sex ?? 'M',
         age: ageYears(hot.birthWeek[pid], world.week),
         alive,
         isMinor: (hot.flags[pid] & PersonFlags.MINOR) !== 0,
@@ -316,6 +319,8 @@ export const QueryService = {
         status,
         weeklyWage: hot.weeklyWage[pid],
         stress: hot.stress[pid],
+        skill: hot.skill[pid],
+        efficiency: hot.efficiency[pid],
       });
     }
 
@@ -343,6 +348,7 @@ export const QueryService = {
     const toFamilyNode = (pid: number): FamilyNode => ({
       id: pid,
       name: world.peopleCold[pid]?.displayName ?? `Person #${pid}`,
+      sex: world.peopleCold[pid]?.nameParts.sex ?? 'M',
       age: ageYears(hot.birthWeek[pid], world.week),
       alive: (hot.flags[pid] & PersonFlags.ALIVE) !== 0,
       totalDebt: hot.totalDebt[pid],
@@ -882,6 +888,19 @@ export const QueryService = {
       controlledDebtorsCount: controlled,
       departments: depts,
       recipe: o.recipe,
+      productionIntensityBp: o.productionIntensityBp ?? 10000,
+      priceMarkupBp: o.priceMarkupBp ?? 10000,
+      corporateDebts: (world.orgClaimsByDebtor.get(o.id) ?? [])
+        .map((cid) => world.claims[cid])
+        .filter((c) => c && c.status !== 'SETTLED')
+        .map((c) => ({
+          claimId: c.id,
+          creditor: orgBadge(world, c.creditorOrgId),
+          balance: c.balance,
+          rateBp: c.rateBp,
+          scheduledWeekly: Math.round(c.scheduledPerCycle / Math.max(1, c.intervalWeeks)),
+          status: c.status,
+        })),
       inventory: Object.entries(o.inventory)
         .filter(([, q]) => (q ?? 0) > 0)
         .map(([g, qty]) => ({
@@ -906,6 +925,46 @@ export const QueryService = {
       history: o.history,
       events: [...o.events].reverse(),
     };
+  },
+
+  getAvailableWorkers(world: WorldState, search = ''): PersonRow[] {
+    const hot = world.peopleHot;
+    const q = search.trim().toLowerCase();
+    const out: PersonRow[] = [];
+    for (let pid = 0; pid < hot.count && out.length < 40; pid++) {
+      if ((hot.flags[pid] & PersonFlags.ALIVE) === 0) continue;
+      if ((hot.flags[pid] & PersonFlags.MINOR) !== 0) continue;
+      const credId = hot.creditorId[pid];
+      if (credId >= 0 && credId !== world.playerOrgId) continue;
+      if (hot.workplaceId[pid] === world.playerOrgId) continue;
+      // Prefer unemployed first, or people in other free-market workplaces if none
+      if (hot.workplaceId[pid] >= 0 && out.length > 15) continue;
+      const name = world.peopleCold[pid]?.displayName ?? `Person #${pid}`;
+      if (q && !name.toLowerCase().includes(q)) continue;
+      const dId = hot.districtId[pid];
+      const workId = hot.workplaceId[pid];
+      out.push({
+        id: pid,
+        name,
+        sex: world.peopleCold[pid]?.nameParts.sex ?? 'M',
+        age: ageYears(hot.birthWeek[pid], world.week),
+        alive: true,
+        isMinor: false,
+        districtId: dId,
+        districtName: world.districts[dId]?.name ?? 'District',
+        totalDebt: hot.totalDebt[pid],
+        creditor: credId >= 0 ? orgBadge(world, credId) : null,
+        workplace: workId >= 0 ? orgBadge(world, workId) : null,
+        grade: gradeIndexToLetter(hot.creditGrade[pid]),
+        status: 'CURRENT',
+        weeklyWage: hot.weeklyWage[pid],
+        stress: hot.stress[pid],
+        skill: hot.skill[pid],
+        efficiency: hot.efficiency[pid],
+      });
+    }
+    out.sort((a, b) => (a.workplace ? 1 : 0) - (b.workplace ? 1 : 0) || b.efficiency - a.efficiency);
+    return out;
   },
 
   previewPolicyImpact(

@@ -46,18 +46,19 @@ export function runEconomyPhases(world: WorldState): WeeklyEconomyScratch {
     if (!org.recipe) continue;
 
     const workerIds = world.workersByOrg.get(org.id) ?? [];
-    if (workerIds.length === 0) continue;
+    const intensity = clamp((org.productionIntensityBp ?? 10000) / 10000, 0, 1);
+    if (workerIds.length === 0 || intensity <= 0) continue;
 
-    // Average worker efficiency
     let effSum = 0;
     for (let i = 0; i < workerIds.length; i++) {
       effSum += hot.efficiency[workerIds[i]] / 255;
     }
-    const avgEff = clamp(effSum / workerIds.length, 0.35, 1.15);
-    const targetOutput = Math.floor(workerIds.length * org.recipe.unitsPerWorkerPerWeek * avgEff);
+    const avgEff = clamp(effSum / workerIds.length, 0.4, 1.2);
+    const targetOutput = Math.floor(
+      workerIds.length * org.recipe.unitsPerWorkerPerWeek * avgEff * intensity
+    );
     if (targetOutput <= 0) continue;
 
-    // Check input availability; buy missing inputs from district suppliers if affordable
     let inputRatio = 1.0;
     const dist = world.districts[org.districtId] ?? world.districts[0];
 
@@ -72,7 +73,8 @@ export function runEconomyPhases(world: WorldState): WeeklyEconomyScratch {
         const shortfall = needed - have;
         const supplier = findSupplierWithStock(world, g, org.id);
         if (supplier) {
-          const price = dist.prices[g];
+          const markupBp = supplier.priceMarkupBp ?? 10000;
+          const price = Math.max(cr(1), mulBp(dist.prices[g], markupBp));
           const orgCash = world.accounts[org.accountId].balance;
           const maxBuyable = Math.floor(orgCash / Math.max(1, price));
           const buyQty = Math.min(shortfall, supplier.inventory[g] ?? 0, maxBuyable);
@@ -118,7 +120,6 @@ export function runEconomyPhases(world: WorldState): WeeklyEconomyScratch {
   }
 
   // ── PHASE 4: PAYROLL & SINGLE WAGE FLOW ─────────────────────────────────
-  // (Executed before household budgets so workers receive permitted funds this week)
   for (let pid = 0; pid < hot.count; pid++) {
     if ((hot.flags[pid] & PersonFlags.ALIVE) === 0) continue;
     if ((hot.flags[pid] & PersonFlags.MINOR) !== 0) continue;
@@ -141,7 +142,6 @@ export function runEconomyPhases(world: WorldState): WeeklyEconomyScratch {
     const employerCash = world.accounts[employer.accountId].balance;
     if (employerCash <= 0 || grossTarget <= 0) continue;
 
-    // If employer is distressed on cash, scale wage down proportionally to stay solvent
     const paidGross = Math.min(grossTarget, employerCash);
     const credId = hot.creditorId[pid];
 
@@ -171,7 +171,6 @@ export function runEconomyPhases(world: WorldState): WeeklyEconomyScratch {
         if (res.ok) {
           credOrg.lastCollections += allocation;
           addOrgInc(credId, allocation);
-          // Route allocation to debtor's primary claim held by credId
           const claimIds = world.claimsByDebtor.get(pid) ?? [];
           let routed = false;
           for (let ci = 0; ci < claimIds.length; ci++) {
@@ -215,9 +214,11 @@ export function runEconomyPhases(world: WorldState): WeeklyEconomyScratch {
     addOrgExp(employer.id, paidGross);
   }
 
-  // ── PHASE 5 & PHASE 3: HOUSEHOLD BUDGETS & GOODS MARKETS ────────────────
-  // Identify retail sellers per district (fallback to any org with stock)
+  // ── PHASE 5 & PHASE 3: HOUSEHOLD BUDGETS & COMPETITIVE GOODS MARKETS ────
   const essentialsGoods: GoodId[] = ['bread', 'water', 'electricity', 'packaged_food', 'fuel'];
+
+  // Distribute demand across ALL sellers in district (weighted by stock & price competitiveness)
+  const sellerRotation = new Map<GoodId, number>();
 
   for (const hh of world.households) {
     let livingMembers = 0;
@@ -236,22 +237,24 @@ export function runEconomyPhases(world: WorldState): WeeklyEconomyScratch {
     let spent = 0;
 
     if (targetSpend > 0) {
-      // Split household spending across available essential goods
       for (const eg of essentialsGoods) {
         const weight = GOOD_CATALOG[eg].essentialWeight;
         const desiredCr = Math.round(targetSpend * (weight / 0.9));
         if (desiredCr <= 0) continue;
-        const unitPrice = dist.prices[eg];
+
+        const rot = (sellerRotation.get(eg) ?? 0) + 1;
+        sellerRotation.set(eg, rot);
+        const seller = findCompetitiveSeller(world, eg, hh.districtId, rot);
+        if (!seller) continue;
+
+        const unitPrice = Math.max(cr(1), mulBp(dist.prices[eg], seller.priceMarkupBp ?? 10000));
         const qtyWanted = Math.max(1, Math.floor(desiredCr / Math.max(1, unitPrice)));
         dist.demand[eg] += qtyWanted;
 
-        const seller = findRetailSeller(world, eg, hh.districtId);
-        if (!seller) continue;
         const qtySold = Math.min(qtyWanted, seller.inventory[eg] ?? 0);
         if (qtySold <= 0) continue;
         const bill = qtySold * unitPrice;
 
-        // Collect proportional contributions from adult members' wallets
         let collected = 0;
         for (let i = 0; i < hh.memberIds.length && collected < bill; i++) {
           const pid = hh.memberIds[i];
@@ -280,12 +283,11 @@ export function runEconomyPhases(world: WorldState): WeeklyEconomyScratch {
 
     hh.lastUnmetEssentials = Math.max(0, hh.essentialsWeekly - spent);
 
-    // Move excess wallet funds above a 1-week buffer into personal savings
     for (let i = 0; i < hh.memberIds.length; i++) {
       const pid = hh.memberIds[i];
       if ((hot.flags[pid] & PersonFlags.ALIVE) === 0) continue;
       if ((hot.flags[pid] & PersonFlags.MINOR) !== 0) continue;
-      const buffer = cr(250);
+      const buffer = cr(240);
       const w = hot.wallet[pid];
       if (w > buffer) {
         const toSave = Math.floor((w - buffer) * 0.6);
@@ -304,6 +306,56 @@ export function runEconomyPhases(world: WorldState): WeeklyEconomyScratch {
     }
   }
 
+  // Wholesale & Civic procurement: Retailers & Authorities purchase surplus finished goods from producers
+  const wholesaleBuyers = world.orgs.filter(
+    (o) => o.alive && (o.sector === 'retail' || o.kind === 'authority' || o.kind === 'registry')
+  );
+  const tradableGoods: GoodId[] = ['bread', 'packaged_food', 'tools', 'flour', 'grain', 'components'];
+
+  for (const buyer of wholesaleBuyers) {
+    const buyerCash = world.accounts[buyer.accountId].balance;
+    if (buyerCash < buyer.liquidityTarget * 0.5) continue;
+
+    for (const g of tradableGoods) {
+      const curStock = buyer.inventory[g] ?? 0;
+      if (curStock > 900) continue;
+
+      for (const producer of world.orgs) {
+        if (!producer.alive || producer.id === buyer.id) continue;
+        const prodStock = producer.inventory[g] ?? 0;
+        if (prodStock < 250) continue;
+        const markupBp = producer.priceMarkupBp ?? 10000;
+        // High markups deter wholesale buyers
+        if (markupBp > 11600) continue;
+
+        const dist = world.districts[producer.districtId] ?? world.districts[0];
+        const unitPrice = Math.max(cr(1), mulBp(dist.prices[g], Math.round(markupBp * 0.94)));
+        const maxSpend = Math.min(cr(12_000), Math.round((world.accounts[buyer.accountId].balance - buyer.liquidityTarget * 0.35) * 0.15));
+        if (maxSpend <= unitPrice * 20) continue;
+
+        const qty = Math.min(Math.floor(prodStock * 0.55), Math.floor(maxSpend / unitPrice), 450);
+        if (qty <= 0) continue;
+        const bill = qty * unitPrice;
+        const res = CentralRegistry.transfer(
+          world,
+          buyer.accountId,
+          producer.accountId,
+          bill,
+          'GOODS_PURCHASE',
+          producer.id,
+          `Wholesale ${qty} ${g}`
+        );
+        if (res.ok) {
+          producer.inventory[g] = prodStock - qty;
+          buyer.inventory[g] = (buyer.inventory[g] ?? 0) + qty;
+          dist.demand[g] += qty;
+          addOrgInc(producer.id, bill);
+          addOrgExp(buyer.id, bill);
+        }
+      }
+    }
+  }
+
   // Update district prices based on weekly supply vs demand
   for (const dist of world.districts) {
     let idxSum = 0;
@@ -312,15 +364,14 @@ export function runEconomyPhases(world: WorldState): WeeklyEconomyScratch {
       const dem = dist.demand[g];
       const base = cr(GOOD_CATALOG[g].basePriceCr);
       let price = dist.prices[g];
-      if (dem > sup * 1.15) {
+      if (dem > sup * 1.12) {
         price = Math.round(price * 1.015);
-      } else if (sup > dem * 1.2) {
-        price = Math.round(price * 0.985);
+      } else if (sup > dem * 1.25) {
+        price = Math.round(price * 0.99);
       } else {
-        // Gentle reversion toward base
         price = Math.round(price * 0.995 + base * 0.005);
       }
-      dist.prices[g] = clamp(price, Math.round(base * 0.55), Math.round(base * 2.4));
+      dist.prices[g] = clamp(price, Math.round(base * 0.6), Math.round(base * 2.4));
       idxSum += (dist.prices[g] / base) * 100;
     }
     dist.priceHistory.push({ week: world.week, index: Math.round(idxSum / GOODS.length) });
@@ -339,35 +390,47 @@ export function runEconomyPhases(world: WorldState): WeeklyEconomyScratch {
 
 function findSupplierWithStock(world: WorldState, good: GoodId, excludeOrgId: number): Org | undefined {
   let best: Org | undefined;
-  let bestQty = 0;
+  let bestScore = -1;
   for (const org of world.orgs) {
     if (!org.alive || org.id === excludeOrgId) continue;
     const q = org.inventory[good] ?? 0;
-    if (q > bestQty) {
-      bestQty = q;
+    if (q <= 0) continue;
+    const markupPenalty = (org.priceMarkupBp ?? 10000) / 10000;
+    const score = q / markupPenalty;
+    if (score > bestScore) {
+      bestScore = score;
       best = org;
     }
   }
   return best;
 }
 
-function findRetailSeller(world: WorldState, good: GoodId, districtId: number): Org | undefined {
-  let localBest: Org | undefined;
-  let localQty = 0;
-  let globalBest: Org | undefined;
-  let globalQty = 0;
+function findCompetitiveSeller(
+  world: WorldState,
+  good: GoodId,
+  districtId: number,
+  rotation: number
+): Org | undefined {
+  const candidates: Org[] = [];
   for (const org of world.orgs) {
     if (!org.alive) continue;
     const q = org.inventory[good] ?? 0;
     if (q <= 0) continue;
-    if (org.districtId === districtId && q > localQty) {
-      localQty = q;
-      localBest = org;
-    }
-    if (q > globalQty) {
-      globalQty = q;
-      globalBest = org;
+    if (org.districtId === districtId) candidates.push(org);
+  }
+  if (candidates.length === 0) {
+    for (const org of world.orgs) {
+      if (!org.alive) continue;
+      if ((org.inventory[good] ?? 0) > 0) candidates.push(org);
     }
   }
-  return localBest ?? globalBest;
+  if (candidates.length === 0) return undefined;
+  // Sort by price competitiveness + stock, rotate slightly so multiple local businesses share demand
+  candidates.sort((a, b) => {
+    const pA = a.priceMarkupBp ?? 10000;
+    const pB = b.priceMarkupBp ?? 10000;
+    if (Math.abs(pA - pB) > 400) return pA - pB;
+    return (b.inventory[good] ?? 0) - (a.inventory[good] ?? 0);
+  });
+  return candidates[rotation % Math.min(candidates.length, 3)];
 }

@@ -191,6 +191,8 @@ export function generateWorld(opts?: GenerateWorldOptions): WorldState {
       infoQuality: params.isPlayerControlled ? 0.95 : rng.float(0.65, 0.9),
       departments: params.departments.map((d) => ({ ...d, headcount: 0 })),
       recipe: params.recipe,
+      productionIntensityBp: 10000,
+      priceMarkupBp: 10000,
       inventory: { ...params.inventory },
       productiveAssetsValue: cr(params.productiveAssetsCr),
       policy: {
@@ -260,15 +262,15 @@ export function generateWorld(opts?: GenerateWorldOptions): WorldState {
     productiveAssetsCr: 580_000,
     policy: { defaultAllocationBp: 4000, defaultFreedom: 140, harshness: 85 },
     departments: [
-      { id: 0, name: 'Bakery & Packaging', capacity: 45, skillsWanted: 95, baseWage: cr(680), outputPerWorker: 42 },
-      { id: 1, name: 'Distribution & Ledger', capacity: 25, skillsWanted: 130, baseWage: cr(780), outputPerWorker: 25 },
+      { id: 0, name: 'Bakery & Packaging', capacity: 38, skillsWanted: 95, baseWage: cr(640), outputPerWorker: 110 },
+      { id: 1, name: 'Distribution & Ledger', capacity: 22, skillsWanted: 130, baseWage: cr(720), outputPerWorker: 55 },
     ],
     recipe: {
       outputGood: 'bread',
-      unitsPerWorkerPerWeek: 48,
-      inputs: { flour: 0.45, water: 0.35, fuel: 0.15 },
+      unitsPerWorkerPerWeek: 115,
+      inputs: { flour: 0.35, water: 0.25, fuel: 0.1 },
     },
-    inventory: { flour: 1200, water: 1400, fuel: 500, bread: 600 },
+    inventory: { flour: 1800, water: 1800, fuel: 700, bread: 400 },
   });
 
   // Org 2: Meridian Holdings (Major corporate creditor + logistics)
@@ -290,8 +292,8 @@ export function generateWorld(opts?: GenerateWorldOptions): WorldState {
     ],
     recipe: {
       outputGood: 'packaged_food',
-      unitsPerWorkerPerWeek: 24,
-      inputs: { flour: 0.3, electricity: 0.25 },
+      unitsPerWorkerPerWeek: 58,
+      inputs: { flour: 0.28, electricity: 0.22 },
     },
     inventory: { flour: 2400, electricity: 1800, packaged_food: 900 },
   });
@@ -315,8 +317,8 @@ export function generateWorld(opts?: GenerateWorldOptions): WorldState {
     ],
     recipe: {
       outputGood: 'components',
-      unitsPerWorkerPerWeek: 14,
-      inputs: { metal: 0.6, electricity: 0.4 },
+      unitsPerWorkerPerWeek: 34,
+      inputs: { metal: 0.45, electricity: 0.35 },
     },
     inventory: { metal: 1800, electricity: 1400, components: 400 },
   });
@@ -340,8 +342,8 @@ export function generateWorld(opts?: GenerateWorldOptions): WorldState {
     ],
     recipe: {
       outputGood: 'tools',
-      unitsPerWorkerPerWeek: 12,
-      inputs: { metal: 0.7, components: 0.3, electricity: 0.6 },
+      unitsPerWorkerPerWeek: 26,
+      inputs: { metal: 0.55, components: 0.25, electricity: 0.45 },
     },
     inventory: { metal: 3500, components: 1200, electricity: 2200, tools: 450 },
   });
@@ -364,8 +366,8 @@ export function generateWorld(opts?: GenerateWorldOptions): WorldState {
     ],
     recipe: {
       outputGood: 'grain',
-      unitsPerWorkerPerWeek: 58,
-      inputs: { water: 0.5, fuel: 0.1 },
+      unitsPerWorkerPerWeek: 120,
+      inputs: { water: 0.4, fuel: 0.08 },
     },
     inventory: { water: 4000, fuel: 800, grain: 3000 },
   });
@@ -388,8 +390,8 @@ export function generateWorld(opts?: GenerateWorldOptions): WorldState {
     ],
     recipe: {
       outputGood: 'flour',
-      unitsPerWorkerPerWeek: 42,
-      inputs: { grain: 0.85, electricity: 0.25 },
+      unitsPerWorkerPerWeek: 88,
+      inputs: { grain: 0.75, electricity: 0.2 },
     },
     inventory: { grain: 2600, electricity: 1200, flour: 1100 },
   });
@@ -412,8 +414,8 @@ export function generateWorld(opts?: GenerateWorldOptions): WorldState {
     ],
     recipe: {
       outputGood: 'electricity',
-      unitsPerWorkerPerWeek: 65,
-      inputs: { fuel: 0.35 },
+      unitsPerWorkerPerWeek: 125,
+      inputs: { fuel: 0.28 },
     },
     inventory: { fuel: 2500, electricity: 4500, water: 6000 },
   });
@@ -436,10 +438,10 @@ export function generateWorld(opts?: GenerateWorldOptions): WorldState {
     ],
     recipe: {
       outputGood: 'water',
-      unitsPerWorkerPerWeek: 50,
-      inputs: { electricity: 0.15 },
+      unitsPerWorkerPerWeek: 165,
+      inputs: { electricity: 0.12 },
     },
-    inventory: { bread: 1200, packaged_food: 1000, water: 2500, fuel: 900, metal: 1200 },
+    inventory: { bread: 400, packaged_food: 350, water: 2500, fuel: 1400, metal: 1800 },
   });
 
   // Org 9: Civic Authority (Tax & Infrastructure)

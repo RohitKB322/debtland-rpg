@@ -189,10 +189,19 @@ export function valueBusiness(org: Org, world: WorldState, viewerOrg?: Org): Mon
     if (c && c.status !== 'SETTLED') liabilities += c.balance;
   }
 
-  // Going-concern PV based on recent weekly profit
-  const annualProfit = org.lastProfit * 52;
-  const discount = Math.max(0.08, (viewerOrg?.hurdleRate ?? org.hurdleRate) + (1 - org.infoQuality) * 0.04);
-  const goingConcern = annualProfit > 0 ? Math.round((annualProfit / discount) * 0.65) : Math.round(annualProfit * 1.5);
+  // Going-concern PV based on smoothed trailing weekly profit (avoids single-week inventory spikes)
+  const recentProfits = org.history.profit.slice(-8);
+  const avgHistProfit =
+    recentProfits.length > 0
+      ? recentProfits.reduce((s, x) => s + x, 0) / recentProfits.length
+      : org.lastProfit;
+  const smoothedProfit = recentProfits.length > 0 ? avgHistProfit * 0.7 + org.lastProfit * 0.3 : org.lastProfit;
+  const annualProfit = smoothedProfit * 52;
+  const discount = Math.max(0.12, (viewerOrg?.hurdleRate ?? org.hurdleRate) + (1 - org.infoQuality) * 0.04);
+  const goingConcern =
+    annualProfit > 0
+      ? Math.min(assets + cash + cr(2_500_000), Math.round((annualProfit / discount) * 0.45))
+      : Math.round(annualProfit * 1.2);
 
   const total = cash + inventoryValue + assets + claimsRecoverable + goingConcern - liabilities;
   return Math.max(cr(5_000), toCr(total) > 0 ? Math.round(total) : cr(5_000));

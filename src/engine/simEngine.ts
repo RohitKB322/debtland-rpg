@@ -1,6 +1,7 @@
 import { clamp, cr, type Money } from './core/money.ts';
 import { SeededRNG } from './core/rng.ts';
-import type { CreditorPolicy, WorldEvent, WorldState } from './domain/types.ts';
+import { PersonFlags, type GoodId } from './domain/enums.ts';
+import type { CreditorPolicy, ProductionRecipe, WorldEvent, WorldState } from './domain/types.ts';
 import {
   CentralRegistry,
   recomputeControllingCreditor,
@@ -499,6 +500,199 @@ export const EngineCommands = {
   markAllEventsRead(world: WorldState): CommandResult {
     for (const ev of world.events) ev.read = true;
     return { ok: true };
+  },
+
+  setProductionPlan(
+    world: WorldState,
+    orgId: number,
+    outputGood: GoodId,
+    intensityBp: number,
+    priceMarkupBp: number
+  ): CommandResult {
+    if (!world.playerOwnedOrgIds.includes(orgId)) {
+      return { ok: false, error: 'You do not control this organization.' };
+    }
+    const org = world.orgs[orgId];
+    const PRESET_RECIPES: Partial<Record<GoodId, ProductionRecipe>> = {
+      bread: { outputGood: 'bread', unitsPerWorkerPerWeek: 115, inputs: { flour: 0.35, water: 0.25, fuel: 0.1 } },
+      packaged_food: { outputGood: 'packaged_food', unitsPerWorkerPerWeek: 62, inputs: { flour: 0.28, electricity: 0.22 } },
+      flour: { outputGood: 'flour', unitsPerWorkerPerWeek: 88, inputs: { grain: 0.75, electricity: 0.2 } },
+      tools: { outputGood: 'tools', unitsPerWorkerPerWeek: 26, inputs: { metal: 0.55, components: 0.25, electricity: 0.45 } },
+      water: { outputGood: 'water', unitsPerWorkerPerWeek: 165, inputs: { electricity: 0.12 } },
+    };
+    const recipe = PRESET_RECIPES[outputGood];
+    if (!recipe) {
+      return { ok: false, error: 'Unsupported production line.' };
+    }
+    org.recipe = { ...recipe };
+    org.productionIntensityBp = clamp(intensityBp, 0, 10000);
+    org.priceMarkupBp = clamp(priceMarkupBp, 8500, 12500);
+    return {
+      ok: true,
+      message: `Production set to ${outputGood.replace('_', ' ')} at ${Math.round(org.productionIntensityBp / 100)}% capacity (${Math.round(org.priceMarkupBp / 100)}% market price).`,
+    };
+  },
+
+  hireWorker(world: WorldState, personId: number, orgId: number, departmentId: number): CommandResult {
+    if (!world.playerOwnedOrgIds.includes(orgId)) {
+      return { ok: false, error: 'You do not control this organization.' };
+    }
+    const hot = world.peopleHot;
+    if ((hot.flags[personId] & PersonFlags.ALIVE) === 0 || (hot.flags[personId] & PersonFlags.MINOR) !== 0) {
+      return { ok: false, error: 'Person is not eligible for employment.' };
+    }
+    const credId = hot.creditorId[personId];
+    if (credId >= 0 && credId !== world.playerOrgId) {
+      return { ok: false, error: 'This worker is controlled by another creditor.' };
+    }
+    const targetOrg = world.orgs[orgId];
+    if (!movePersonToOrgDept(world, personId, targetOrg, departmentId)) {
+      return { ok: false, error: 'No open capacity slot in this department.' };
+    }
+    pushPersonEvent(world, personId, 'people', 'Hired', `Hired by ${targetOrg.name}.`, targetOrg.id);
+    return { ok: true, message: `Hired ${world.peopleCold[personId]?.displayName ?? 'worker'}.` };
+  },
+
+  moveWorkerDepartment(world: WorldState, personId: number, orgId: number, departmentId: number): CommandResult {
+    if (!world.playerOwnedOrgIds.includes(orgId)) {
+      return { ok: false, error: 'You do not control this organization.' };
+    }
+    const currentWork = world.peopleHot.workplaceId[personId];
+    const credId = world.peopleHot.creditorId[personId];
+    if (currentWork !== orgId && credId !== world.playerOrgId) {
+      return { ok: false, error: 'You can only reassign your own employees or controlled debtors.' };
+    }
+    const targetOrg = world.orgs[orgId];
+    if (!movePersonToOrgDept(world, personId, targetOrg, departmentId)) {
+      return { ok: false, error: 'Target department has no open slots.' };
+    }
+    return { ok: true, message: 'Worker moved to new department.' };
+  },
+
+  releaseWorker(world: WorldState, personId: number): CommandResult {
+    const hot = world.peopleHot;
+    const workOrgId = hot.workplaceId[personId];
+    if (!world.playerOwnedOrgIds.includes(workOrgId)) {
+      return { ok: false, error: 'Person does not work at your company.' };
+    }
+    const org = world.orgs[workOrgId];
+    const assign = world.assignments.get(personId);
+    if (org && assign && assign.departmentId >= 0) {
+      const d = org.departments.find((dp) => dp.id === assign.departmentId);
+      if (d && d.headcount > 0) d.headcount--;
+    }
+    removeFromMapArray(world.workersByOrg, workOrgId, personId);
+    hot.workplaceId[personId] = -1;
+    hot.weeklyWage[personId] = 0;
+    hot.flags[personId] |= PersonFlags.UNEMPLOYED;
+    if (assign) {
+      assign.workplaceOrgId = -1;
+      assign.departmentId = -1;
+      assign.weeklyWage = 0;
+      assign.status = 'IDLE';
+    }
+    pushPersonEvent(world, personId, 'people', 'Released from Post', `Left ${org.name}.`, org.id);
+    return { ok: true, message: `Released ${world.peopleCold[personId]?.displayName ?? 'worker'}.` };
+  },
+
+  expandDepartment(world: WorldState, orgId: number, departmentId: number, addSlots = 5): CommandResult {
+    if (!world.playerOwnedOrgIds.includes(orgId)) {
+      return { ok: false, error: 'You do not control this organization.' };
+    }
+    const org = world.orgs[orgId];
+    const dept = org.departments.find((d) => d.id === departmentId);
+    if (!dept) return { ok: false, error: 'Department not found.' };
+    const cost = cr(addSlots * 4_500);
+    const regOrg = world.orgs[world.registryOperatorOrgId];
+    const res = CentralRegistry.transfer(
+      world,
+      org.accountId,
+      regOrg.accountId,
+      cost,
+      'INPUT_PURCHASE',
+      org.id,
+      `Expand ${dept.name} (+${addSlots} slots)`
+    );
+    if (!res.ok) return res;
+    dept.capacity += addSlots;
+    org.productiveAssetsValue += Math.round(cost * 0.85);
+    org.equityValue = valueBusiness(org, world, org);
+    return { ok: true, message: `Expanded ${dept.name} by +${addSlots} slots.` };
+  },
+
+  setDepartmentWage(world: WorldState, orgId: number, departmentId: number, newWageCr: number): CommandResult {
+    if (!world.playerOwnedOrgIds.includes(orgId)) {
+      return { ok: false, error: 'You do not control this organization.' };
+    }
+    const org = world.orgs[orgId];
+    const dept = org.departments.find((d) => d.id === departmentId);
+    if (!dept) return { ok: false, error: 'Department not found.' };
+    const clampedWage = cr(clamp(newWageCr, 420, 1500));
+    const oldWage = dept.baseWage;
+    dept.baseWage = clampedWage;
+
+    const workers = world.workersByOrg.get(orgId) ?? [];
+    for (const pid of workers) {
+      const assign = world.assignments.get(pid);
+      if (assign && assign.departmentId === departmentId) {
+        assign.weeklyWage = clampedWage;
+        world.peopleHot.weeklyWage[pid] = clampedWage;
+        if (clampedWage > oldWage) {
+          world.peopleHot.stress[pid] = clamp(world.peopleHot.stress[pid] - 6, 5, 255);
+          world.peopleHot.efficiency[pid] = clamp(world.peopleHot.efficiency[pid] + 4, 50, 255);
+        } else if (clampedWage < oldWage) {
+          world.peopleHot.stress[pid] = clamp(world.peopleHot.stress[pid] + 8, 5, 255);
+        }
+      }
+    }
+    return { ok: true, message: `${dept.name} wage set to ${Math.round(clampedWage / 100)} CR/wk.` };
+  },
+
+  payDownCorporateDebt(world: WorldState, claimId: number, amountCr: number): CommandResult {
+    const claim = world.claims[claimId];
+    const playerOrg = world.orgs[world.playerOrgId];
+    if (!claim || claim.debtorKind !== 'org' || claim.debtorId !== playerOrg.id || claim.status === 'SETTLED') {
+      return { ok: false, error: 'Corporate debt claim not found.' };
+    }
+    const credOrg = world.orgs[claim.creditorOrgId];
+    if (!credOrg) return { ok: false, error: 'Creditor not found.' };
+
+    const pay = Math.min(claim.balance, cr(Math.max(1, amountCr)));
+    const res = CentralRegistry.transfer(
+      world,
+      playerOrg.accountId,
+      credOrg.accountId,
+      pay,
+      'DEBT_PAYMENT',
+      claim.id,
+      `Voluntary corporate principal paydown`
+    );
+    if (!res.ok) return res;
+
+    claim.balance -= pay;
+    claim.totalCollected += pay;
+    claim.overdue = 0;
+    claim.missedInstallments = 0;
+    if (claim.balance <= 0) {
+      claim.balance = 0;
+      claim.status = 'SETTLED';
+      removeFromMapArray(world.claimsByCreditor, claim.creditorOrgId, claim.id);
+    } else {
+      // Recalculate proportional weekly installment when principal shrinks meaningfully
+      const ratio = claim.balance / Math.max(1, claim.originalPrincipal);
+      claim.scheduledPerCycle = Math.max(
+        cr(200),
+        Math.round((claim.balance * (claim.rateBp / 10000)) / 52 * 4 * (1.2 + (1 - ratio) * 0.1))
+      );
+    }
+    playerOrg.equityValue = valueBusiness(playerOrg, world, playerOrg);
+    return {
+      ok: true,
+      message:
+        claim.status === 'SETTLED'
+          ? `Corporate debt Claim #${claim.id} fully paid off!`
+          : `Paid ${Math.round(pay / 100).toLocaleString()} CR toward Claim #${claim.id}.`,
+    };
   },
 
   // Helper to silence unused removeFromMapArray if needed

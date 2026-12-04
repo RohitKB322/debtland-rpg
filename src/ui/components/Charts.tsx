@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { formatCR, formatShortCR, type Money } from '../../engine/core/money.ts';
 import type { FamilyNode } from '../../engine/query/types.ts';
+import { PersonAvatar } from './AvatarsAndLogos.tsx';
 import { EntityChip } from './Primitives.tsx';
 
 export function Sparkline({
@@ -393,11 +394,21 @@ export function FamilyTreeDiagram({
           {node.alive ? `${node.age}y` : 'Deceased'}
         </span>
       </div>
-      <EntityChip
-        label={node.name}
-        route={`/person/${node.id}`}
-        hue={node.creditor?.colorHue}
-      />
+      <div className="flex items-center gap-2">
+        <PersonAvatar
+          personId={node.id}
+          sex={node.sex}
+          age={node.age}
+          alive={node.alive}
+          creditorHue={node.creditor?.colorHue}
+          size="xs"
+        />
+        <EntityChip
+          label={node.name}
+          route={`/person/${node.id}`}
+          hue={node.creditor?.colorHue}
+        />
+      </div>
       <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
         <span>{node.creditor ? node.creditor.name : 'Debt-free'}</span>
         <span className="tabular-nums font-medium text-[var(--text)]">

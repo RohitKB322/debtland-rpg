@@ -102,6 +102,8 @@ export interface Org {
   infoQuality: number; // 0-1
   departments: Department[];
   recipe?: ProductionRecipe;
+  productionIntensityBp?: number; // 0..10000 (10000 = 100%)
+  priceMarkupBp?: number; // 8500..12000 (10000 = 100% market price)
   inventory: Partial<Record<GoodId, number>>;
   sellingPriceOverride?: Partial<Record<GoodId, Money>>;
   productiveAssetsValue: Money;

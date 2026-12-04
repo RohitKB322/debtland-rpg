@@ -4,6 +4,7 @@ import { formatCR, formatShortCR } from '../../engine/core/money.ts';
 import type { PageResult, PersonRow } from '../../engine/query/types.ts';
 import { gameBridge } from '../../worker/gameBridge.ts';
 import { useAppStore } from '../store/useAppStore.ts';
+import { PersonAvatar } from '../components/AvatarsAndLogos.tsx';
 import {
   BottomSheet,
   EntityChip,
@@ -154,9 +155,23 @@ export function PeoplePage() {
                     className="hover:bg-[var(--surface-2)]/60 cursor-pointer transition"
                   >
                     <td className="p-3">
-                      <div className="font-semibold text-sm">{r.name}</div>
-                      <div className="text-[11px] text-[var(--text-muted)]">
-                        {r.age}y {r.isMinor ? '· Minor' : ''} {!r.alive ? '· Deceased' : ''}
+                      <div className="flex items-center gap-2.5">
+                        <PersonAvatar
+                          personId={r.id}
+                          sex={r.sex}
+                          age={r.age}
+                          alive={r.alive}
+                          stress={r.stress}
+                          creditorHue={r.creditor?.colorHue}
+                          grade={r.grade}
+                          size="sm"
+                        />
+                        <div>
+                          <div className="font-semibold text-sm">{r.name}</div>
+                          <div className="text-[11px] text-[var(--text-muted)]">
+                            {r.age}y {r.isMinor ? '· Minor' : ''} {!r.alive ? '· Deceased' : ''}
+                          </div>
+                        </div>
                       </div>
                     </td>
                     <td className="p-3 text-[var(--text-muted)]">{r.districtName}</td>
@@ -198,10 +213,22 @@ export function PeoplePage() {
                 className="p-3.5 space-y-2 active:bg-[var(--surface-2)] cursor-pointer"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-semibold text-sm truncate">{r.name}</div>
-                    <div className="text-xs text-[var(--text-muted)]">
-                      {r.age}y · {r.districtName}
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <PersonAvatar
+                      personId={r.id}
+                      sex={r.sex}
+                      age={r.age}
+                      alive={r.alive}
+                      stress={r.stress}
+                      creditorHue={r.creditor?.colorHue}
+                      grade={r.grade}
+                      size="sm"
+                    />
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm truncate">{r.name}</div>
+                      <div className="text-xs text-[var(--text-muted)]">
+                        {r.age}y · {r.districtName}
+                      </div>
                     </div>
                   </div>
                   <div className="text-right shrink-0">

@@ -25,13 +25,30 @@ import {
 
 export function FinancePage() {
   const summary = useAppStore((s) => s.summary);
+  const setSummary = useAppStore((s) => s.setSummary);
+  const pushToast = useAppStore((s) => s.pushToast);
   const [fin, setFin] = useState<FinanceView | null>(null);
   const [ledger, setLedger] = useState<PageResult<LedgerRow> | null>(null);
   const [page, setPage] = useState(1);
 
-  useEffect(() => {
+  const loadFin = () => {
     gameBridge.call('getFinanceView').then(setFin);
+  };
+
+  useEffect(() => {
+    loadFin();
   }, [summary?.week]);
+
+  const handleQuickPay = async (claimId: number, amountCr: number) => {
+    const res = await gameBridge.call('payDownCorporateDebt', claimId, amountCr);
+    setSummary(res.summary);
+    if (res.result.ok) {
+      pushToast('success', res.result.message ?? 'Liability paid down');
+      loadFin();
+    } else {
+      pushToast('error', res.result.error ?? 'Failed');
+    }
+  };
 
   useEffect(() => {
     gameBridge.call('getLedgerPage', { page, pageSize: 25 }).then(setLedger);
@@ -76,16 +93,26 @@ export function FinancePage() {
           <h2 className="text-sm font-semibold">Corporate Debt Obligations</h2>
           <div className="divide-y divide-[var(--border)]">
             {fin.corporateDebts.map((cd) => (
-              <div key={cd.claimId} className="py-2 flex items-center justify-between gap-2">
+              <div key={cd.claimId} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <EntityChip label={cd.creditor.name} route={`/org/${cd.creditor.id}`} hue={cd.creditor.colorHue} />
                   <StatusBadge status={cd.status} />
                 </div>
-                <div className="text-right tabular-nums">
-                  <div className="font-semibold">{formatCR(cd.balance, false)}</div>
-                  <div className="text-[var(--text-muted)]">
-                    {(cd.rateBp / 100).toFixed(2)}% APR · {formatShortCR(cd.scheduledWeekly)}/wk
+                <div className="flex items-center gap-3">
+                  <div className="text-right tabular-nums">
+                    <div className="font-semibold">{formatCR(cd.balance, false)}</div>
+                    <div className="text-[var(--text-muted)]">
+                      {(cd.rateBp / 100).toFixed(2)}% APR · {formatShortCR(cd.scheduledWeekly)}/wk
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => handleQuickPay(cd.claimId, Math.min(25_000, Math.round(cd.balance / 100)))}
+                    className="px-2.5 min-h-[34px] rounded-xl font-semibold text-xs cursor-pointer"
+                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
+                  >
+                    Pay 25k
+                  </button>
                 </div>
               </div>
             ))}

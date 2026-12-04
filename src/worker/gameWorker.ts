@@ -12,6 +12,7 @@ import type { PageRequest } from '../engine/query/types.ts';
 import { checkInvariants } from '../engine/registry/centralRegistry.ts';
 import { EngineCommands, fastForward, stepWeek } from '../engine/simEngine.ts';
 import type { Money } from '../engine/core/money.ts';
+import type { GoodId } from '../engine/domain/enums.ts';
 import type { EngineRpcMethods, RpcRequest } from './protocol.ts';
 
 export class GameEngineHost implements EngineRpcMethods {
@@ -177,6 +178,11 @@ export class GameEngineHost implements EngineRpcMethods {
   async getOrgDetail(orgId: number) {
     const w = this.ensureWorld();
     return this.cached(`org:${orgId}`, () => QueryService.getOrgDetail(w, orgId));
+  }
+
+  async getAvailableWorkers(search = '') {
+    const w = this.ensureWorld();
+    return QueryService.getAvailableWorkers(w, search);
   }
 
   async previewPolicyImpact(orgId: number, allocationBp: number, freedom: number, harshness: number) {
@@ -347,6 +353,60 @@ export class GameEngineHost implements EngineRpcMethods {
   async markAllEventsRead() {
     const w = this.ensureWorld();
     const result = EngineCommands.markAllEventsRead(w);
+    this.invalidateCache();
+    return { result, summary: QueryService.getDashboardSummary(w) };
+  }
+
+  async setProductionPlan(
+    orgId: number,
+    outputGood: GoodId,
+    intensityBp: number,
+    priceMarkupBp: number
+  ) {
+    const w = this.ensureWorld();
+    const result = EngineCommands.setProductionPlan(w, orgId, outputGood, intensityBp, priceMarkupBp);
+    this.invalidateCache();
+    return { result, summary: QueryService.getDashboardSummary(w) };
+  }
+
+  async hireWorker(personId: number, orgId: number, departmentId: number) {
+    const w = this.ensureWorld();
+    const result = EngineCommands.hireWorker(w, personId, orgId, departmentId);
+    this.invalidateCache();
+    return { result, summary: QueryService.getDashboardSummary(w) };
+  }
+
+  async moveWorkerDepartment(personId: number, orgId: number, departmentId: number) {
+    const w = this.ensureWorld();
+    const result = EngineCommands.moveWorkerDepartment(w, personId, orgId, departmentId);
+    this.invalidateCache();
+    return { result, summary: QueryService.getDashboardSummary(w) };
+  }
+
+  async releaseWorker(personId: number) {
+    const w = this.ensureWorld();
+    const result = EngineCommands.releaseWorker(w, personId);
+    this.invalidateCache();
+    return { result, summary: QueryService.getDashboardSummary(w) };
+  }
+
+  async expandDepartment(orgId: number, departmentId: number, addSlots = 5) {
+    const w = this.ensureWorld();
+    const result = EngineCommands.expandDepartment(w, orgId, departmentId, addSlots);
+    this.invalidateCache();
+    return { result, summary: QueryService.getDashboardSummary(w) };
+  }
+
+  async setDepartmentWage(orgId: number, departmentId: number, newWageCr: number) {
+    const w = this.ensureWorld();
+    const result = EngineCommands.setDepartmentWage(w, orgId, departmentId, newWageCr);
+    this.invalidateCache();
+    return { result, summary: QueryService.getDashboardSummary(w) };
+  }
+
+  async payDownCorporateDebt(claimId: number, amountCr: number) {
+    const w = this.ensureWorld();
+    const result = EngineCommands.payDownCorporateDebt(w, claimId, amountCr);
     this.invalidateCache();
     return { result, summary: QueryService.getDashboardSummary(w) };
   }
