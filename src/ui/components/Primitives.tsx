@@ -157,7 +157,7 @@ export function StatCard({
     <Tag
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={`rounded-xl bg-[var(--surface)] border border-[var(--border)] p-3.5 text-left flex flex-col justify-between gap-1 ${
+      className={`w-full h-full rounded-xl bg-[var(--surface)] border border-[var(--border)] p-3.5 text-left flex flex-col justify-between gap-1 ${
         onClick ? 'hover:border-[var(--accent)] transition cursor-pointer active:scale-[0.99]' : ''
       }`}
     >

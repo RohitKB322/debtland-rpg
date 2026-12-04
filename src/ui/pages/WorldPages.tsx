@@ -228,7 +228,7 @@ export function DistrictsPage() {
                   <text
                     x={d.svgCoords.x + 12}
                     y={d.svgCoords.y + 24}
-                    fontSize="12"
+                    fontSize="11"
                     fontWeight="700"
                     fill="var(--text)"
                   >
@@ -236,8 +236,8 @@ export function DistrictsPage() {
                   </text>
                   <text
                     x={d.svgCoords.x + 12}
-                    y={d.svgCoords.y + 44}
-                    fontSize="11"
+                    y={d.svgCoords.y + 42}
+                    fontSize="10"
                     fill="var(--text-muted)"
                   >
                     Pop {d.population} · {val}

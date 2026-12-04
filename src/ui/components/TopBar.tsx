@@ -61,9 +61,9 @@ export function TopBar() {
       className="fixed top-0 inset-x-0 z-40 h-14 pt-safe border-b border-[var(--border)] backdrop-blur-md"
       style={{ backgroundColor: 'color-mix(in srgb, var(--surface) 88%, transparent)' }}
     >
-      <div className="h-full max-w-[1440px] mx-auto px-2 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-3">
-        {/* Left: Org switcher (collapsed on narrow phones into menu or compact button) */}
-        <div className="relative flex items-center gap-1.5 min-w-0">
+      <div className="h-full max-w-[1440px] mx-auto px-2 sm:px-4 flex items-center justify-between gap-1 sm:gap-3">
+        {/* Left: Org switcher (desktop) + Balance + Date */}
+        <div className="relative flex items-center gap-1 sm:gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => setOrgMenuOpen((o) => !o)}
@@ -110,7 +110,7 @@ export function TopBar() {
           <button
             type="button"
             onClick={() => setOverlay('financeSheetOpen', true)}
-            className="inline-flex items-center gap-1.5 px-2.5 h-9 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] hover:border-[var(--accent)] transition cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 sm:px-2.5 h-8 sm:h-9 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] hover:border-[var(--accent)] transition cursor-pointer shrink-0"
             title="Cash balance — tap for Finance quick sheet"
           >
             <span
@@ -123,14 +123,18 @@ export function TopBar() {
                   : formatCR(active.cash, false)
                 : 'CR —'}
             </span>
-            {active && <DeltaChip delta={active.cashDelta} compact />}
+            {active && (
+              <span className="hidden sm:inline-flex">
+                <DeltaChip delta={active.cashDelta} compact />
+              </span>
+            )}
           </button>
 
           {/* Date chip */}
           <button
             type="button"
             onClick={() => setOverlay('calendarSheetOpen', true)}
-            className="inline-flex items-center gap-1 px-2 sm:px-2.5 h-9 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-xs font-medium tabular-nums text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1 px-1.5 sm:px-2.5 h-8 sm:h-9 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[11px] sm:text-xs font-medium tabular-nums text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer whitespace-nowrap shrink-0"
             title="World Date — tap for Calendar"
           >
             <Calendar className="w-3.5 h-3.5 hidden md:block" />
@@ -146,13 +150,13 @@ export function TopBar() {
               type="button"
               disabled={turnRunning}
               onClick={endWeek}
-              className="inline-flex items-center gap-1.5 pl-3 pr-2.5 h-9 rounded-l-xl font-semibold text-xs sm:text-sm transition active:scale-[0.98] disabled:opacity-60 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 pl-2 sm:pl-3 pr-1.5 sm:pr-2.5 h-8 sm:h-9 rounded-l-xl font-semibold text-xs sm:text-sm transition active:scale-[0.98] disabled:opacity-60 cursor-pointer whitespace-nowrap"
               style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
             >
               {turnRunning ? (
                 <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
               ) : (
-                <Play className="w-3.5 h-3.5 fill-current" />
+                <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current" />
               )}
               <span>{turnRunning ? 'Running' : 'End Week'}</span>
             </button>
@@ -161,7 +165,7 @@ export function TopBar() {
               disabled={turnRunning}
               onClick={() => setFfMenuOpen((x) => !x)}
               aria-label="Fast-forward options"
-              className="inline-flex items-center justify-center w-7 h-9 rounded-r-xl border-l border-black/20 disabled:opacity-60 cursor-pointer"
+              className="inline-flex items-center justify-center w-6 sm:w-7 h-8 sm:h-9 rounded-r-xl border-l border-black/20 disabled:opacity-60 cursor-pointer"
               style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
             >
               <ChevronDown className="w-3.5 h-3.5" />
@@ -210,7 +214,7 @@ export function TopBar() {
             type="button"
             onClick={() => setOverlay('alertsOpen', true)}
             aria-label="Alerts"
-            className="relative inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+            className="relative inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
           >
             <Bell className="w-4 h-4" />
             {(summary?.unreadAlertsCount ?? 0) > 0 && (
@@ -227,7 +231,7 @@ export function TopBar() {
             type="button"
             onClick={() => setOverlay('menuOpen', true)}
             aria-label="Menu"
-            className="relative inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+            className="relative inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
           >
             <MoreVertical className="w-4 h-4" />
             <span
